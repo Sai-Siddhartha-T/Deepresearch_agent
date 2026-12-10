@@ -1,0 +1,174 @@
+.workspace {
+  padding: 32px 0;
+  max-width: 980px;
+}
+.workspace h1 {
+  font:
+    normal 48px/1.2 Georgia,
+    serif;
+  margin: 4px 0 16px;
+}
+.workspace h2,
+.modal h2 {
+  font:
+    normal 26px Georgia,
+    serif;
+}
+.workspace h3 {
+  text-transform: capitalize;
+  margin: 18px 0 6px;
+}
+.workspace small,
+.workspace p {
+  color: #b8afc9;
+  font-size: 13px;
+}
+.workspace button,
+.upload,
+.modal button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid #433b51;
+  color: #e5deed;
+}
+.workspace input:not([type="checkbox"]),
+.workspace select,
+.workspace textarea,
+.modal input,
+.modal select {
+  background: #181622;
+  border: 1px solid #4b425b;
+  border-radius: 7px;
+  padding: 7px 10px;
+  max-width: 100%;
+}
+.workspace textarea {
+  width: 100%;
+  min-height: 74px;
+}
+.workspace label,
+.modal label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.bar,
+.row,
+.panel header,
+.modal header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.panel,
+.modal {
+  background: #1a1823;
+  border: 1px solid #393244;
+  border-radius: 13px;
+  padding: 19px;
+  margin: 16px 0;
+}
+.panel header,
+.modal header {
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+.scope,
+.modal form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.scope details > label {
+  margin-top: 6px;
+}
+.workspace .check,
+.workspace .upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.upload {
+  cursor: pointer;
+  position: relative;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 2px solid #c9abfa;
+}
+.workspace .primary,
+.modal .primary {
+  background: #b9a2eb;
+  color: #241b31;
+  margin-top: 10px;
+}
+.row {
+  border-top: 1px solid #393144;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+.row button:first-child {
+  border: 0;
+  text-align: left;
+}
+.row > small {
+  margin-left: auto;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  color: #eee;
+  width: min(400px, 90vw);
+}
+.modal::backdrop {
+  background: #07050bc9;
+}
+.timeline {
+  padding: 12px 20px;
+  list-style: decimal;
+}
+.tag {
+  color: #c9b5e6;
+  background: #30283e;
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+
+.rail {
+  display: grid;
+  gap: 9px;
+  margin: 16px 6px;
+}
+.rail label {
+  display: grid;
+  gap: 4px;
+  color: #b6aec5;
+  font-size: 12px;
+}
+.rail select {
+  width: 100%;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid #454051;
+  background: #1f1b28;
+  color: #f2ebfe;
+  border-radius: 5px;
+}
+.rail button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #c4b6de;
+  font-size: 13px;
+}

@@ -1,0 +1,38 @@
+{
+  "query": "Illustrative sample: what drivers and risks shape a data-center accelerator vendor's outlook?",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "stats": {
+    "searches": 3,
+    "claims": 3,
+    "claims_verified": 2,
+    "sources_supplied": 3,
+    "sources_cited": 3,
+    "open_gaps": 1
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Annual filing excerpt",
+      "url": "https://filings.example.org/nvda/1",
+      "domain": "filings.example.org",
+      "tier": "primary",
+      "fetched": true
+    },
+    {
+      "id": "S2",
+      "title": "Analyst coverage summary",
+      "url": "https://markets.example.org/nvda/2",
+      "domain": "markets.example.org",
+      "tier": "reputable",
+      "fetched": true
+    },
+    {
+      "id": "S3",
+      "title": "Supply-chain commentary",
+      "url": "https://chips.example.net/nvda/3",
+      "domain": "chips.example.net",
+      "tier": "other",
+      "fetched": true
+    }
+  ]
+}

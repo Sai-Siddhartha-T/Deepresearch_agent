@@ -1,0 +1,38 @@
+{
+  "query": "Illustrative sample: which milestones separate pilot-scale solid-state cells from volume production?",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "stats": {
+    "searches": 3,
+    "claims": 3,
+    "claims_verified": 2,
+    "sources_supplied": 3,
+    "sources_cited": 3,
+    "open_gaps": 1
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Pilot-line announcements",
+      "url": "https://pilot-lines.example.org/batteries/1",
+      "domain": "pilot-lines.example.org",
+      "tier": "primary",
+      "fetched": true
+    },
+    {
+      "id": "S2",
+      "title": "Sulfide electrolyte manufacturing review",
+      "url": "https://materials-review.example.org/batteries/2",
+      "domain": "materials-review.example.org",
+      "tier": "reputable",
+      "fetched": true
+    },
+    {
+      "id": "S3",
+      "title": "Industry commentary on timelines",
+      "url": "https://commentary.example.net/batteries/3",
+      "domain": "commentary.example.net",
+      "tier": "other",
+      "fetched": true
+    }
+  ]
+}
