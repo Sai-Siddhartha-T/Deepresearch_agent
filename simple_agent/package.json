@@ -1,0 +1,7 @@
+{
+  "name": "fieldnote",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix web run dev"
+  }
+}

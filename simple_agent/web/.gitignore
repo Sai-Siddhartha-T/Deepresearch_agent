@@ -1,0 +1,7 @@
+.next/
+.next-production/
+node_modules/
+out/
+*.tsbuildinfo
+.next-studio-test/
+test-results/

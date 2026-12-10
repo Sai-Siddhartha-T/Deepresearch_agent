@@ -6,3 +6,6 @@ __pycache__/
 .ruff_cache/
 reports/
 .fieldnote/
+
+# Ignore nested Git repository backup
+simple_agent/.git_backup/
