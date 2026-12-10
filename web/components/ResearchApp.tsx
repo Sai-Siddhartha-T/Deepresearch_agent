@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion as Motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   ArrowUp,
@@ -13,11 +14,13 @@ import {
   FileText,
   Fingerprint,
   FlaskConical,
+  FolderPlus,
   History,
   Layers3,
   Library,
   Menu,
   Orbit,
+  Paperclip,
   Plus,
   Search,
   Settings2,
@@ -27,15 +30,23 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
+import { useAttachments, type SourceMode } from "./useAttachments";
+import { useResearchRun } from "./useResearchRun";
 import Workspace from "./Workspace";
-import Terrain from "./Terrain";
+import Sidebar from "./Sidebar";
+import dynamic from "next/dynamic";
+import { FloatingWidgets } from "./observatory/FloatingWidgets";
 import { AgentHUD } from "./AgentHUD";
 import type {
   NotebookReport,
-  ResearchApiEvent,
   ResearchDepth,
   ResearchModelPreference,
 } from "@/types/research";
+
+const CosmicCanvas = dynamic(
+  () => import("./observatory/CosmicCanvas").then((module) => module.CosmicCanvas),
+  { ssr: false },
+);
 
 const defaults = {
   name: "Researcher",
@@ -74,6 +85,7 @@ function load<T>(key: string, fallback: T): T {
 }
 
 export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
+  const prefersReducedMotion = useReducedMotion();
   const [profile, setProfile] = useState(defaults);
   const [draft, setDraft] = useState(defaults);
   const [history, setHistory] = useState<NotebookReport[]>([]);
@@ -81,18 +93,47 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
     "studio" | "library" | "report" | "projects"
   >("studio");
   const [report, setReport] = useState<NotebookReport | null>(null);
+  const [stroke,setStroke] = useState(0);
+  const [typing,setTyping] = useState(false);
+  useEffect(()=>{
+    if (!stroke) return;
+    setTyping(true);
+    const timer=setTimeout(()=>setTyping(false),750);
+    return ()=>clearTimeout(timer);
+  },[stroke]);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [depth, setDepth] = useState(defaults.depth);
-  const [running, setRunning] = useState(false);
-  const [trace, setTrace] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const controller = useRef<AbortController | null>(null);
   const historyReady = useRef(false);
   const recentHistory = useRef<NotebookReport[]>([]);
+  const { sourceMode, setSourceMode, sourceProjectId, sourceProjectName, attachments,
+    uploadingSources, attachSourceFiles, removeAttachment, retryUpload } = useAttachments(query, setNotice);
+  const { running, trace, clearTrace, run, stop } = useResearchRun({
+    query, depth, model: profile.model, sourceMode, sourceProjectId, attachments, setNotice,
+    onReport: rememberReport,
+    onProjectRun(project, runId) {
+      setPage("projects");
+      window.history.replaceState(null, "", `?project=${encodeURIComponent(project)}&run=${encodeURIComponent(runId)}`);
+    },
+  });
+  function rememberReport(entry: NotebookReport) {
+    const recent = [entry, ...recentHistory.current].slice(0, 24);
+    recentHistory.current = recent;
+    setHistory(recent);
+    openReport(entry);
+    try {
+      localStorage.setItem(historyReady.current ? "fieldnote.library" : "fieldnote.library.pending", JSON.stringify(recent));
+    } catch {
+      setNotice(
+        "Report available for this visit. Download a copy to keep it.",
+      );
+    }
+  }
+  const observatoryStatus = running ? "researching" : typing ? "typing" : "idle";
   const library = [...history, ...samples];
 
   useEffect(() => {
@@ -125,7 +166,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
         if (!migration.signal.aborted) setNotice("Browser history needs the local privacy service. Restart Fieldnote and reload.");
       });
     } else historyReady.current = true;
-    return () => { migration.abort(); controller.current?.abort(); };
+    return () => { migration.abort(); };
   }, []);
 
   function settings() {
@@ -157,7 +198,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
     setMobileNav(false);
     if (!running) {
       setQuery("");
-      setTrace([]);
+      clearTrace();
       setNotice("");
     }
     requestAnimationFrame(() => input.current?.focus());
@@ -167,101 +208,6 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
     setMobileNav(false);
     setSearch("");
   }
-  function stop() {
-    controller.current?.abort();
-    controller.current = null;
-    setRunning(false);
-    setNotice("Research stopped. Your question is ready to edit.");
-  }
-  async function run() {
-    const question = query.trim();
-    if (!question || controller.current) return;
-    const session = new AbortController();
-    controller.current = session;
-    setRunning(true);
-    setNotice("");
-    setTrace(["Starting research…"]);
-    try {
-      const response = await fetch("/api/research", {
-        method: "POST",
-        body: JSON.stringify({
-          query: question,
-          depth,
-          model_preference: profile.model,
-        }),
-        headers: { "Content-Type": "application/json" },
-        signal: session.signal,
-      });
-      if (!response.ok || !response.body)
-        throw new Error(
-          response.status === 503
-            ? "The research API is offline. Start the Python API and retry."
-            : "Research could not start (HTTP " + response.status + ").",
-        );
-      const reader = response.body.getReader(),
-        decoder = new TextDecoder();
-      let buffer = "",
-        finished = false;
-      function event(block: string) {
-        const line = block.split(/\r?\n/).find((l) => l.startsWith("data:"));
-        if (!line || session.signal.aborted) return;
-        const item: ResearchApiEvent = JSON.parse(line.slice(5));
-        if (item.type === "error")
-          throw new Error(item.message || "Research failed.");
-        if (item.type === "progress" && item.message) {
-          const message = item.message;
-          setTrace((prev) => [...prev, message]);
-        }
-        if (item.type === "report" && item.markdown) {
-          const entry = {
-            id: crypto.randomUUID(),
-            created: new Date().toISOString(),
-            title: item.report?.query || "Research report",
-            query: item.report?.query || "",
-            markdown: item.markdown,
-            sources: item.report?.sources || [],
-            stats: item.report?.stats,
-          };
-          const recent = [entry, ...recentHistory.current].slice(0, 24);
-          recentHistory.current = recent;
-          setHistory(recent);
-          openReport(entry);
-          finished = true;
-          try {
-            localStorage.setItem(historyReady.current ? "fieldnote.library" : "fieldnote.library.pending", JSON.stringify(recent));
-          } catch {
-            setNotice(
-              "Report available for this visit. Download a copy to keep it.",
-            );
-          }
-        }
-      }
-      while (!session.signal.aborted) {
-        const { done, value } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const blocks = buffer.split(/\r?\n\r?\n/);
-        buffer = blocks.pop() || "";
-        blocks.forEach(event);
-        if (done) {
-          if (buffer.trim()) event(buffer);
-          break;
-        }
-      }
-      if (!finished && !session.signal.aborted)
-        throw new Error(
-          "The stream ended before a report arrived. Retry your question.",
-        );
-    } catch (err) {
-      if (!session.signal.aborted)
-        setNotice(err instanceof Error ? err.message : "Research failed.");
-    } finally {
-      if (controller.current === session) {
-        controller.current = null;
-        setRunning(false);
-      }
-    }
-  }
-
   function reportRow(item: NotebookReport) {
     return (
       <button
@@ -285,6 +231,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
   }
   return (
     <div className="workspace">
+      <CosmicCanvas key={page === "studio" ? "studio" : "workspace"} motion={profile.motion && prefersReducedMotion === false} status={observatoryStatus} stroke={stroke} />
       {mobileNav && (
         <button
           className="scrim"
@@ -292,8 +239,9 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           onClick={() => setMobileNav(false)}
         />
       )}
-      <aside className={"rail " + (mobileNav ? "open" : "")}>
+      <Sidebar mobileOpen={mobileNav}>
         <a
+          aria-label="Fieldnote home" title="Fieldnote home"
           className="brand"
           href="#"
           onClick={(e) => {
@@ -304,14 +252,16 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           <span className="brandmark">
             <AudioWaveform size={22} />
           </span>
-          Fieldnote
+          <span className="rail-label">Fieldnote</span>
         </a>
-        <button className="new-button" onClick={studio}>
+        <button aria-label={running ? "Active research" : "New research"} title={running ? "Active research" : "New research"} className="new-button" onClick={studio}>
           <Plus size={18} />
-          {running ? "Active research" : "New research"}
+          <span className="rail-label">{running ? "Active research" : "New research"}</span>
         </button>
         <div className="nav-label">Workspace</div>
         <button
+          aria-label="Research studio" title="Research studio"
+          aria-current={page === "studio" ? "page" : undefined}
           className={"nav-item " + (page === "studio" ? "current" : "")}
           onClick={() => {
             setPage("studio");
@@ -319,16 +269,20 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           }}
         >
           <Compass />
-          Research studio
+          <span className="rail-label">Research studio</span>
         </button>
         <button
+          aria-label="Report library" title="Report library"
+          aria-current={page === "library" ? "page" : undefined}
           className={"nav-item " + (page === "library" ? "current" : "")}
           onClick={showLibrary}
         >
           <Library />
-          Report library<span className="count">{library.length}</span>
+          <span className="rail-label">Report library</span><span className="count">{library.length}</span>
         </button>
         <button
+          aria-label="Projects" title="Projects"
+          aria-current={page === "projects" ? "page" : undefined}
           className={"nav-item " + (page === "projects" ? "current" : "")}
           onClick={() => {
             setPage("projects");
@@ -336,7 +290,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           }}
         >
           <Layers3 />
-          Projects
+          <span className="rail-label">Projects</span>
         </button>
         {page === "projects" && <div id="project-navigation" />}
         <div className="nav-label recent-label">Recent research</div>
@@ -355,7 +309,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           <p className="no-recent">Your completed runs appear here.</p>
         )}
         <div className="rail-bottom">
-          <button className="profile" onClick={settings}>
+          <button aria-label="Profile settings" title="Profile settings" className="profile" onClick={settings}>
             <span className="avatar">
               {profile.name.slice(0, 1).toUpperCase()}
             </span>
@@ -366,7 +320,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
             <Settings2 size={17} />
           </button>
         </div>
-      </aside>
+      </Sidebar>
       <main className="main">
         <header className="topbar">
           <button
@@ -392,7 +346,9 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           </button>
         </header>
         <div className="content">
-          {page === "projects" && <Workspace history={history} />}
+          {page === "projects" && (
+            <Workspace history={history} initialQuery={query} />
+          )}
           {notice && (
             <div className="notice" role="status">
               {notice}
@@ -408,7 +364,10 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
           {page === "studio" && (
             <>
               <section className="hero">
-                <Terrain motionEnabled={profile.motion} />
+                <FloatingWidgets
+                  motion={profile.motion && !prefersReducedMotion}
+                  status={observatoryStatus}
+                />
                 <div className="hero-copy">
                   <div className="eyebrow">
                     <span className="line" /> Research studio
@@ -427,6 +386,29 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
               </section>
               <form
                 className="composer"
+                onPointerMove={(event) => {
+                  if (event.pointerType === "touch") return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  event.currentTarget.style.setProperty(
+                    "--glow-x",
+                    `${event.clientX - rect.left}px`,
+                  );
+                  event.currentTarget.style.setProperty(
+                    "--glow-y",
+                    `${event.clientY - rect.top}px`,
+                  );
+                }}
+                onDragOver={(event) => {
+                  if (event.dataTransfer.types.includes("Files"))
+                    event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  const files = Array.from(event.dataTransfer.files);
+                  if (files.length) {
+                    event.preventDefault();
+                    void attachSourceFiles(files);
+                  }
+                }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void run();
@@ -442,7 +424,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
                   maxLength={4000}
                   disabled={running}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => { setQuery(e.target.value); setStroke(n => n + 1); }}
                   placeholder="What would you like to research?"
                   onKeyDown={(e) => {
                     if (
@@ -455,7 +437,83 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
                     }
                   }}
                 />
+                <div className="source-attachments">
+                  <span className="source-limits">
+                    PDF, Markdown, or UTF-8 TXT · up to 60 files
+                  </span>
+                  {uploadingSources && (
+                    <span role="status" className="source-limits">
+                      Uploading and indexing…
+                    </span>
+                  )}
+                </div>
+                {attachments.length > 0 && (
+                  <div className="attached-sources" aria-live="polite">
+                    {sourceProjectName && (
+                      <p>Saved in project: {sourceProjectName}</p>
+                    )}
+                    {sourceMode === "web" && (
+                      <p>Switch to Files only or Files + web to use these sources.</p>
+                    )}
+                    {attachments.map((item) => (
+                      <div className="attached-source" key={item.id}>
+                        <span className="attached-source-name">{item.name}</span>
+                        <span className={"source-status " + item.status}>
+                          {item.status}
+                          {item.error ? ` · ${item.error}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          className="icon"
+                          aria-label={`Remove ${item.name} from this research selection`}
+                          disabled={running || uploadingSources}
+                          onClick={() =>
+                            removeAttachment(item.id)
+                          }
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {retryUpload && <button type="button" className="source-picker" disabled={running || uploadingSources} onClick={retryUpload}>Retry failed upload</button>}
                 <div className="composer-tools">
+                  <label className="source-picker">
+                    <Paperclip size={15} />
+                    Attach files
+                    <input
+                      type="file"
+                      aria-label="Choose source files from your computer"
+                      accept=".pdf,.md,.txt"
+                      multiple
+                      disabled={running || uploadingSources}
+                      onChange={(event) => {
+                        const files = Array.from(event.target.files ?? []);
+                        event.target.value = "";
+                        void attachSourceFiles(files);
+                      }}
+                    />
+                  </label>
+                  <label className="source-picker">
+                    <FolderPlus size={15} />
+                    Attach folder
+                    <input
+                      type="file"
+                      aria-label="Choose a source folder from your computer"
+                      accept=".pdf,.md,.txt"
+                      multiple
+                      disabled={running || uploadingSources}
+                      ref={(element) =>
+                        element?.setAttribute("webkitdirectory", "")
+                      }
+                      onChange={(event) => {
+                        const files = Array.from(event.target.files ?? []);
+                        event.target.value = "";
+                        void attachSourceFiles(files, true);
+                      }}
+                    />
+                  </label>
                   <div className="mode">
                     <Layers3 size={15} />
                     <select
@@ -471,21 +529,56 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
                     </select>
                     <ChevronDown size={13} />
                   </div>
-                  <span className="web-mode">
-                    <Orbit size={15} /> Web sources
-                  </span>
+                  <label className="mode source-mode">
+                    <Orbit size={15} />
+                    <select
+                      aria-label="Research source mode"
+                      disabled={running}
+                      value={sourceMode}
+                      onChange={(event) =>
+                        setSourceMode(event.target.value as SourceMode)
+                      }
+                    >
+                      <option value="web">Web only</option>
+                      <option value="files">Files only</option>
+                      <option value="hybrid">Files + web</option>
+                    </select>
+                    <ChevronDown size={13} />
+                  </label>
                   {running ? (
                     <button type="button" className="launch" onClick={stop}>
                       <Square size={14} /> Stop
                     </button>
                   ) : (
-                    <button
+                    <Motion.button
                       type="submit"
                       className="launch"
-                      disabled={!query.trim()}
+                      disabled={
+                        !query.trim() ||
+                        uploadingSources ||
+                        (sourceMode !== "web" &&
+                          (!attachments.length ||
+                            attachments.some((item) => item.status !== "ready")))
+                      }
+                      whileHover={
+                        profile.motion && !prefersReducedMotion
+                          ? { y: -2, scale: 1.035 }
+                          : undefined
+                      }
+                      whileTap={
+                        profile.motion && !prefersReducedMotion
+                          ? { y: 1, scale: 0.96 }
+                          : undefined
+                      }
+                      transition={{
+                        type: "spring",
+                        stiffness: 440,
+                        damping: 20,
+                      }}
                     >
                       <ArrowUp size={16} /> Research
-                    </button>
+                      <kbd aria-hidden="true">⌘↵</kbd>
+                    </Motion.button>
                   )}
                 </div>
               </form>
@@ -513,6 +606,34 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
                       disabled={running}
                       key={title}
                       className={"starter " + color}
+                      data-motion={profile.motion ? "on" : "off"}
+                      onPointerMove={(event) => {
+                        if (!profile.motion || event.pointerType === "touch")
+                          return;
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const x = (event.clientX - rect.left) / rect.width;
+                        const y = (event.clientY - rect.top) / rect.height;
+                        event.currentTarget.style.setProperty(
+                          "--tilt-x",
+                          `${((0.5 - y) * 8).toFixed(2)}deg`,
+                        );
+                        event.currentTarget.style.setProperty(
+                          "--tilt-y",
+                          `${((x - 0.5) * 8).toFixed(2)}deg`,
+                        );
+                        event.currentTarget.style.setProperty(
+                          "--glare-x",
+                          `${(x * 100).toFixed(1)}%`,
+                        );
+                        event.currentTarget.style.setProperty(
+                          "--glare-y",
+                          `${(y * 100).toFixed(1)}%`,
+                        );
+                      }}
+                      onPointerLeave={(event) => {
+                        event.currentTarget.style.setProperty("--tilt-x", "0deg");
+                        event.currentTarget.style.setProperty("--tilt-y", "0deg");
+                      }}
                       onClick={() => {
                         setQuery(question);
                         input.current?.focus();
@@ -639,7 +760,7 @@ export function ResearchApp({ samples }: { samples: NotebookReport[] }) {
             </select>
           </label>
           <label className="motion-switch">
-            <span>Interactive terrain</span>
+            <span>Cosmic motion</span>
             <input
               type="checkbox"
               checked={draft.motion}

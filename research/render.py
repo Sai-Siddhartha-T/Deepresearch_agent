@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .privacy import redact
 from .models import Evidence, ResearchReport, Source
+from .privacy import redact
 
 
 def _cite(ids: list[str], source_map: dict[str, Source]) -> str:

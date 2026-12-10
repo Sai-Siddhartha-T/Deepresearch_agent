@@ -4,6 +4,8 @@ gradio
 markdown-it-py>=3,<5
 ddgs
 trafilatura
+beautifulsoup4
+httpx
 lxml
 pypdf
 fastapi

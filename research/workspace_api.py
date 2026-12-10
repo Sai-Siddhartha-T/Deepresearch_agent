@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import diagnostics, documents, workflow
+from .critic import saved_analysis
 from .privacy import guardrail_counts, redact, sanitize, url_contains_private_data
 from .workspace_db import connect, migrate, require, uid
 
@@ -383,6 +384,7 @@ def import_reports(p: str, body: Import):
                     "created": str(r.get("created", ""))[:45],
                     "markdown": r["markdown"],
                     "sources": sources,
+                    **saved_analysis(r),
                 }
             )
             db.execute(
@@ -420,6 +422,7 @@ def sanitize_history(body: Import):
         if not isinstance(item.get("markdown"), str) or len(item["markdown"]) > 500_000:
             raise HTTPException(422, "Invalid saved report")
         safe = {k: item[k] for k in ("id", "title", "query", "created", "markdown", "stats") if k in item}
+        safe.update(saved_analysis(item))
         safe["sources"] = browser_sources(item)
         reports.append(sanitize(safe))
     return reports

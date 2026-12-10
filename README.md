@@ -1,6 +1,6 @@
 # Fieldnote · Deep Research Agent
 
-Fieldnote is a single-user research workspace for investigating a question against your own documents, the public web, or both. Organize sources in project folders, review a research plan, and open a finding’s citation to inspect the passage behind it. The Next.js studio includes an interactive Three.js 3D topographic terrain (with automatic 2D canvas fallback, on-demand rendering, mobile DPR capping, and reduced-motion support) and a separate source graph for exploring reports.
+Fieldnote is a single-user research workspace for investigating a question against your own documents, the public web, or both. Organize sources in project folders, review a research plan, and open a finding’s citation to inspect the passage behind it. The Next.js studio includes a React Three Fiber violet-indigo particle wave, translucent floating evidence cards, prompt-reactive motion, cursor-lit 3D research starters, and a no-WebGL fallback. Motion follows the profile and operating-system preferences, and the source graph remains a separate report view.
 
 [Desktop studio](docs/screenshots/studio-desktop.png) · [Mobile studio](docs/screenshots/studio-mobile.png) · [Project review](docs/screenshots/project-review.png)
 
@@ -86,6 +86,8 @@ Privacy detection uses local patterns for common email addresses, telephone numb
 
 ## Manage a project library
 
+In the Research studio composer, choose **Attach files** or **Attach folder** to open your computer’s picker. Selected documents are saved into a local project, shown with their indexing status, and can be researched with **Files only** or **Files + web**. Folder uploads preserve nested folders. Local document research supports text-based PDF, Markdown, and UTF-8 plain text; it does not accept images or Office documents.
+
 Drop files onto the project composer to attach them to the next question, or onto the document library to store them for later. Both areas also have keyboard-accessible file and folder pickers; selecting a folder preserves its nested folder structure inside the current project folder. Upload up to 60 files per batch. Only text-based PDF, Markdown, and UTF-8 plain text are accepted (not images or Office documents). The operating-system picker can select files from locations such as Downloads, but the app cannot browse your PC until you choose files or a folder. The source selector shows the folder, whether subfolders are included, and the selected documents. With no individual documents selected, a file-enabled run searches ready documents in the chosen folder scope.
 
 Search the library by name to find a folder, file, or report. Use its edit control to rename it or move it within the project. Removing a folder moves its direct contents to its parent. Removing a document also disables its live citation preview in existing reports. Deleting a project removes its workspace records and graph threads.
@@ -115,3 +117,19 @@ npm --prefix web run build
 ```
 
 The offline evaluation runs without credentials in a temporary workspace. It reports retrieval recall@3, citation validity, exact quote matches, abstention, duration and fixture provider usage. Add `--embedding local` to benchmark the production embedding implementation against the same PDFs and text. Open **Run diagnostics** on a project run for stage timings, search retries, model calls and guardrail counts. Metric definitions are in the [project study guide](PROJECT_STUDY_GUIDE.md).
+
+## Project layout
+
+| Path | Responsibility |
+| --- | --- |
+| [api.py](api.py) | FastAPI application, SSE research route, loopback middleware, and workspace router |
+| [research_agent.py](research_agent.py) | Shared async standalone research entry point |
+| [research/pipeline.py](research/pipeline.py) | Standalone web discovery and report pipeline |
+| [research/workflow.py](research/workflow.py) | Project-run LangGraph nodes, interrupts, and recovery |
+| [research/workspace_api.py](research/workspace_api.py) | Projects, folders, documents, reports, runs, events, and decisions |
+| [research/documents.py](research/documents.py) | Parsing, privacy redaction, chunking, embeddings, and retrieval |
+| [research/evaluate.py](research/evaluate.py) | Offline retrieval and citation benchmark |
+| [web/app](web/app) | Next.js routes and application shell |
+| [web/components](web/components) | Studio, project workspace, report reader, source graph, and terrain |
+
+For a top-level summary, see [stack.md](../stack.md) and [docs.md](../docs.md).

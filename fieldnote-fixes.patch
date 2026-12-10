@@ -1,0 +1,280 @@
+From d1ccc53275d3e054da87a01081740ac31d009dc0 Mon Sep 17 00:00:00 2001
+From: fieldnote <dev@localhost>
+Date: Wed, 2 Dec 2026 16:43:09 +0000
+Subject: [PATCH] Fix fresh-clone build: track example reports, declare bs4,
+ correct setup docs
+
+---
+ .env.example                | 20 +++++++++++++++++++
+ tests/test_packaging.py     | 26 +++++++++++++++++++++++++
+ web/examples/amd.json       | 38 +++++++++++++++++++++++++++++++++++++
+ web/examples/amd.md         | 14 ++++++++++++++
+ web/examples/batteries.json | 38 +++++++++++++++++++++++++++++++++++++
+ web/examples/batteries.md   | 14 ++++++++++++++
+ web/examples/nvda.json      | 38 +++++++++++++++++++++++++++++++++++++
+ web/examples/nvda.md        | 14 ++++++++++++++
+ 8 files changed, 202 insertions(+)
+ create mode 100644 .env.example
+ create mode 100644 tests/test_packaging.py
+ create mode 100644 web/examples/amd.json
+ create mode 100644 web/examples/amd.md
+ create mode 100644 web/examples/batteries.json
+ create mode 100644 web/examples/batteries.md
+ create mode 100644 web/examples/nvda.json
+ create mode 100644 web/examples/nvda.md
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..b63c646
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,20 @@
++# Copy to .env. Everything here is optional for the default local, files-only setup.
++
++# Gemini-backed web research and cloud document generation
++GOOGLE_API_KEY=
++# RESEARCH_PRIMARY_MODEL=
++# RESEARCH_FALLBACK_MODEL=
++
++# Local generation for private documents (default: extractive, no model needed)
++# FIELDNOTE_LOCAL_PROVIDER=ollama
++# FIELDNOTE_OLLAMA_MODEL=llama3.2:latest
++
++# Storage and privacy
++# FIELDNOTE_DATA_DIR=.fieldnote
++# FIELDNOTE_PRIVATE_TERMS={"PERSON":["Example Person"]}
++# FIELDNOTE_WEB_DOMAINS=example.org,example.com
++
++# LangSmith tracing: off by default; records metadata only (mode, depth, phase, outcome)
++FIELDNOTE_LANGSMITH_TRACING=false
++# LANGSMITH_API_KEY=
++# LANGSMITH_PROJECT=Fieldnote
+diff --git a/tests/test_packaging.py b/tests/test_packaging.py
+new file mode 100644
+index 0000000..a1e7765
+--- /dev/null
++++ b/tests/test_packaging.py
+@@ -0,0 +1,26 @@
++"""Regression tests for fresh-clone packaging."""
++import json
++import re
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def test_requirements_cover_third_party_imports():
++    declared = {
++        re.split(r"[\[<>=~! ]", line.strip(), maxsplit=1)[0].lower().replace("_", "-")
++        for line in (ROOT / "requirements.txt").read_text().splitlines()
++        if line.strip() and not line.startswith("#")
++    }
++    # import name -> distribution name, for modules the code imports directly
++    required = {"bs4": "beautifulsoup4", "httpx": "httpx", "numpy": "numpy", "pypdf": "pypdf"}
++    for module, dist in required.items():
++        assert dist in declared, f"{module} is imported but {dist} is missing from requirements.txt"
++
++
++def test_bundled_examples_are_tracked_and_well_formed():
++    # `reports/` is gitignored, so examples must live in a tracked directory.
++    for slug in ("batteries", "nvda", "amd"):
++        data = json.loads((ROOT / "web" / "examples" / f"{slug}.json").read_text())
++        assert data["query"] and data["sources"]
++        assert (ROOT / "web" / "examples" / f"{slug}.md").read_text().strip()
+diff --git a/web/examples/amd.json b/web/examples/amd.json
+new file mode 100644
+index 0000000..49ad0f5
+--- /dev/null
++++ b/web/examples/amd.json
+@@ -0,0 +1,38 @@
++{
++  "query": "Illustrative sample: how do CPU and accelerator competitors position against each other?",
++  "generated_at": "2026-01-01T00:00:00Z",
++  "stats": {
++    "searches": 3,
++    "claims": 3,
++    "claims_verified": 2,
++    "sources_supplied": 3,
++    "sources_cited": 3,
++    "open_gaps": 1
++  },
++  "sources": [
++    {
++      "id": "S1",
++      "title": "Annual filing excerpt",
++      "url": "https://filings.example.org/amd/1",
++      "domain": "filings.example.org",
++      "tier": "primary",
++      "fetched": true
++    },
++    {
++      "id": "S2",
++      "title": "Benchmark methodology note",
++      "url": "https://benchmarks.example.org/amd/2",
++      "domain": "benchmarks.example.org",
++      "tier": "reputable",
++      "fetched": true
++    },
++    {
++      "id": "S3",
++      "title": "Market-share commentary",
++      "url": "https://share.example.net/amd/3",
++      "domain": "share.example.net",
++      "tier": "other",
++      "fetched": true
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/web/examples/amd.md b/web/examples/amd.md
+new file mode 100644
+index 0000000..05ae545
+--- /dev/null
++++ b/web/examples/amd.md
+@@ -0,0 +1,14 @@
++# AMD competitive landscape
++
++> **Illustrative sample.** This bundled example uses fictional sources on reserved example domains so the studio has something to open on a fresh install. It is not real research. Run your own question to generate a sourced report.
++
++## Takeaways
++- A primary source frames the central claim and its stated limits [S1].
++- A reputable secondary source adds context and a differing emphasis [S2].
++- Lower-tier commentary is treated as an unverified lead [S3].
++
++## Open questions
++- Which figures reconcile across periods and definitions? No supplied source settles this.
++
++## Limitations
++Quote checks are text matches against supplied snippets; they do not confirm that a claim is true.
+diff --git a/web/examples/batteries.json b/web/examples/batteries.json
+new file mode 100644
+index 0000000..4ccc7ca
+--- /dev/null
++++ b/web/examples/batteries.json
+@@ -0,0 +1,38 @@
++{
++  "query": "Illustrative sample: which milestones separate pilot-scale solid-state cells from volume production?",
++  "generated_at": "2026-01-01T00:00:00Z",
++  "stats": {
++    "searches": 3,
++    "claims": 3,
++    "claims_verified": 2,
++    "sources_supplied": 3,
++    "sources_cited": 3,
++    "open_gaps": 1
++  },
++  "sources": [
++    {
++      "id": "S1",
++      "title": "Pilot-line announcements",
++      "url": "https://pilot-lines.example.org/batteries/1",
++      "domain": "pilot-lines.example.org",
++      "tier": "primary",
++      "fetched": true
++    },
++    {
++      "id": "S2",
++      "title": "Sulfide electrolyte manufacturing review",
++      "url": "https://materials-review.example.org/batteries/2",
++      "domain": "materials-review.example.org",
++      "tier": "reputable",
++      "fetched": true
++    },
++    {
++      "id": "S3",
++      "title": "Industry commentary on timelines",
++      "url": "https://commentary.example.net/batteries/3",
++      "domain": "commentary.example.net",
++      "tier": "other",
++      "fetched": true
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/web/examples/batteries.md b/web/examples/batteries.md
+new file mode 100644
+index 0000000..fb254e6
+--- /dev/null
++++ b/web/examples/batteries.md
+@@ -0,0 +1,14 @@
++# Solid-state battery commercialization
++
++> **Illustrative sample.** This bundled example uses fictional sources on reserved example domains so the studio has something to open on a fresh install. It is not real research. Run your own question to generate a sourced report.
++
++## Takeaways
++- A primary source frames the central claim and its stated limits [S1].
++- A reputable secondary source adds context and a differing emphasis [S2].
++- Lower-tier commentary is treated as an unverified lead [S3].
++
++## Open questions
++- Which figures reconcile across periods and definitions? No supplied source settles this.
++
++## Limitations
++Quote checks are text matches against supplied snippets; they do not confirm that a claim is true.
+diff --git a/web/examples/nvda.json b/web/examples/nvda.json
+new file mode 100644
+index 0000000..0f4d4e5
+--- /dev/null
++++ b/web/examples/nvda.json
+@@ -0,0 +1,38 @@
++{
++  "query": "Illustrative sample: what drivers and risks shape a data-center accelerator vendor's outlook?",
++  "generated_at": "2026-01-01T00:00:00Z",
++  "stats": {
++    "searches": 3,
++    "claims": 3,
++    "claims_verified": 2,
++    "sources_supplied": 3,
++    "sources_cited": 3,
++    "open_gaps": 1
++  },
++  "sources": [
++    {
++      "id": "S1",
++      "title": "Annual filing excerpt",
++      "url": "https://filings.example.org/nvda/1",
++      "domain": "filings.example.org",
++      "tier": "primary",
++      "fetched": true
++    },
++    {
++      "id": "S2",
++      "title": "Analyst coverage summary",
++      "url": "https://markets.example.org/nvda/2",
++      "domain": "markets.example.org",
++      "tier": "reputable",
++      "fetched": true
++    },
++    {
++      "id": "S3",
++      "title": "Supply-chain commentary",
++      "url": "https://chips.example.net/nvda/3",
++      "domain": "chips.example.net",
++      "tier": "other",
++      "fetched": true
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/web/examples/nvda.md b/web/examples/nvda.md
+new file mode 100644
+index 0000000..f1989ab
+--- /dev/null
++++ b/web/examples/nvda.md
+@@ -0,0 +1,14 @@
++# NVIDIA market outlook
++
++> **Illustrative sample.** This bundled example uses fictional sources on reserved example domains so the studio has something to open on a fresh install. It is not real research. Run your own question to generate a sourced report.
++
++## Takeaways
++- A primary source frames the central claim and its stated limits [S1].
++- A reputable secondary source adds context and a differing emphasis [S2].
++- Lower-tier commentary is treated as an unverified lead [S3].
++
++## Open questions
++- Which figures reconcile across periods and definitions? No supplied source settles this.
++
++## Limitations
++Quote checks are text matches against supplied snippets; they do not confirm that a claim is true.
+-- 
+2.43.0

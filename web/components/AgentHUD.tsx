@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { ClaimReviewDrawer, KnowledgeDelta } from "./ClaimReview";
 import { Scene } from "./Scene";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -13,6 +15,8 @@ import {
 } from "lucide-react";
 import type { NotebookReport } from "@/types/research";
 
+const EvidenceMap = dynamic(() => import("./EvidenceMap"), { ssr: false });
+
 export function AgentHUD({
   report,
   documents,
@@ -21,6 +25,15 @@ export function AgentHUD({
   documents?: { id: string }[];
 }) {
   const [tab, setTab] = useState("Report");
+  const [highlight, setHighlight] = useState<number | null>(null);
+  function selectParagraph(line:number) {
+    if(tab !== "Source Map") setTab("Report");
+    setHighlight(line);
+    requestAnimationFrame(() => document.getElementById(report.id+"-line-"+line)?.scrollIntoView({block:"center"}));
+  }
+  function anchor(line?:number) {
+    return {id:report.id+"-line-"+line, className:line===highlight?"claim-highlight":undefined};
+  }
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
   const active = report.sources.find((s) => s.id === selected);
@@ -129,7 +142,7 @@ export function AgentHUD({
         {[
           [BookOpen, "Report"],
           [ScanSearch, "Evidence"],
-          [Network, "Graph"],
+          [Network, report.analysis ? "Source Map" : "Graph"],
         ].map(([Icon, label]) => {
           const Glyph = Icon as typeof BookOpen;
           return (
@@ -152,11 +165,16 @@ export function AgentHUD({
           <Download size={17} />
         </button>
       </div>
-      {tab === "Report" && (
+      {report.analysis && <ClaimReviewDrawer report={report} select={selectParagraph}/>}
+      <div className={tab==="Source Map"?"analysis-split":undefined}>
+      {tab==="Source Map" && report.analysis && <EvidenceMap report={report} select={selectParagraph}/>}
+      {(tab === "Report" || tab === "Source Map") && (
         <article className="report-prose">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
+              li: ({node,children}) => <li {...anchor(node?.position?.start.line)}>{children}</li>,
+              p: ({node,children}) => <p {...anchor(node?.position?.start.line)}>{children}</p>,
               img: () => null,
               a: ({ href, children }) => {
                 const source = report.sources.find((s) => s.url === href);
@@ -183,6 +201,8 @@ export function AgentHUD({
           </ReactMarkdown>
         </article>
       )}
+      </div>
+      {report.analysis && tab==="Report" && <KnowledgeDelta report={report} select={selectParagraph}/>}
       {tab === "Graph" && (
         <div className="graph">
           <Scene

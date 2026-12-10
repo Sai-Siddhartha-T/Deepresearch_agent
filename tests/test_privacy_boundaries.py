@@ -156,8 +156,10 @@ def test_local_provider_rejects_remote_model_before_sending_passages(monkeypatch
 
 
 def test_redirect_must_match_domain_policy(monkeypatch):
-    import httpx
     import socket
+
+    import httpx
+
     from research.fetch import PageFetcher
 
     monkeypatch.setenv("FIELDNOTE_WEB_DOMAINS", "bulletin.example")
@@ -185,6 +187,7 @@ def test_redirect_must_match_domain_policy(monkeypatch):
 
 def test_ssrf_private_ip_and_encoded_url_blocked(monkeypatch):
     import socket
+
     from research.fetch import PageFetcher
     from research.privacy import url_contains_private_data
 
@@ -204,8 +207,8 @@ def test_ssrf_private_ip_and_encoded_url_blocked(monkeypatch):
 
 
 def test_local_provider_configuration_errors_and_safe_markdown(monkeypatch):
-    from research.workflow import local_provider
     import main
+    from research.workflow import local_provider
 
     monkeypatch.setenv("FIELDNOTE_LOCAL_PROVIDER", "unsupported")
     with pytest.raises(ValueError, match="Configure FIELDNOTE_LOCAL_PROVIDER"):

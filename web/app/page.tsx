@@ -12,7 +12,7 @@ const examples = [
 export default async function Home() {
   const samples = await Promise.all(
     examples.map(async ([slug, title]): Promise<NotebookReport> => {
-      const base = path.join(process.cwd(), "..", "reports", slug + "-live");
+      const base = path.join(process.cwd(), "examples", slug);
       const [json, markdown] = await Promise.all([
         readFile(base + ".json", "utf8"),
         readFile(base + ".md", "utf8"),

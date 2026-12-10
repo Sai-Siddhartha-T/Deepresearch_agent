@@ -494,6 +494,8 @@ def synthesize(s):
 
 
 def save(s):
+    from .critic import review_report
+
     payload = {
         "id": s["id"],
         "title": s["query"],
@@ -505,6 +507,8 @@ def save(s):
         "findings": [e for section in s["sections"] for e in section["evidence"]],
         "sources": s["sources"],
     }
+    payload["analysis"] = asyncio.run(review_report(s["markdown"], payload["findings"], s["sources"], s["config"]["mode"],
+        cloud_documents=s["config"].get("cloud_documents", False)))
     with connect() as db, diagnostics.measure(s["id"], "save", db):
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(

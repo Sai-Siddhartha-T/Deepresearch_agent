@@ -8,20 +8,21 @@ are often PDFs, so PDF text is extracted with ``pypdf`` instead of being skipped
 from __future__ import annotations
 
 import asyncio
-import json
-import subprocess
-import sys
-from pathlib import Path
 import ipaddress
+import json
 import os
 import socket
+import subprocess
+import sys
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from .page_text import _html_to_text, _page_metadata
 
+from .page_text import _html_to_text as _html_to_text
+from .page_text import _page_metadata as _page_metadata
 from .privacy import PrivacyUnavailable, redact, url_contains_private_data
 from .search import normalise_url
 

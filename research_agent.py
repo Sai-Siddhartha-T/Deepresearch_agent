@@ -185,18 +185,20 @@ async def deep_research(
     try:
         while not task.done():
             getter = asyncio.create_task(queue.get())
-            done, _ = await asyncio.wait(
-                {task, getter}, return_when=asyncio.FIRST_COMPLETED
-            )
+            try:
+                done, _ = await asyncio.wait(
+                    {task, getter}, return_when=asyncio.FIRST_COMPLETED
+                )
+            finally:
+                if not getter.done():
+                    getter.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await getter
             if getter in done:
                 message = getter.result()
                 if progress is not None:
                     progress(message)
                 yield ResearchProgress(message=message, state=state_for_message(message))
-            else:
-                getter.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await getter
 
         while not queue.empty():
             message = queue.get_nowait()

@@ -11,8 +11,8 @@ import time
 from pathlib import Path
 
 import gradio as gr
-from markdown_it import MarkdownIt
 from dotenv import load_dotenv
+from markdown_it import MarkdownIt
 
 from research.privacy import protect_service_logs, redact
 from research.render import render_markdown

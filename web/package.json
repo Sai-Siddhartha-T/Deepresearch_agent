@@ -6,12 +6,14 @@
     "dev": "node dev.mjs",
     "build": "cross-env NEXT_DIST_DIR=.next-production next build",
     "start": "cross-env NEXT_DIST_DIR=.next-production next start --hostname 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:studio": "playwright test"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.3.0",
     "@react-three/postprocessing": "^3.0.4",
+    "@xyflow/react": "^13.0.3",
     "framer-motion": "^12.23.12",
     "gsap": "^3.13.0",
     "lucide-react": "^0.468.0",
@@ -25,6 +27,7 @@
     "three": "^0.179.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/typography": "^0.5.16",
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
@@ -37,4 +40,3 @@
     "typescript": "^5.9.2"
   }
 }
-

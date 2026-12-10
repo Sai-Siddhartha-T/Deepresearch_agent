@@ -27,7 +27,6 @@ from .config import Settings
 from .fetch import PageFetcher
 from .heuristics import guess_intent
 from .llm import ResearchLLM
-from .privacy import redact, sanitize
 from .models import (
     Intent,
     IntentKind,
@@ -43,6 +42,7 @@ from .models import (
     SourceTier,
     SynthesisDraft,
 )
+from .privacy import redact, sanitize
 from .search import (
     DuckDuckGoSearch,
     SearchHit,

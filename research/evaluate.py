@@ -13,11 +13,10 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import numpy as np
-
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from . import documents, workspace_db
+from . import documents, workflow, workspace_db
 from .citations import validate_evidence
 from .models import Evidence, Source
 from .search import DuckDuckGoSearch
@@ -103,7 +102,80 @@ class FixtureModel:
         return drafts
 
 
-def evaluate(embedding="fixture"):
+def supports(sources, lines, document, page, fact):
+    for src in sources:
+        if (src["document_id"], src["page"]) != (document, page):
+            continue
+        citation = f"[{src['id']}]({src['url']})"
+        if any(fact in line.lower() and citation in line for line in lines):
+            return True
+    return False
+
+def evaluate_reports(project, identifiers):
+    # Two independently authored accounts disagree about the same trial.
+    audit = documents.upload(project, None, "audit.pdf", pdf_fixture(
+        "Shipping takes six days.",
+        "The cobalt trial produced 90 tonnes.",
+    ))
+    log = documents.upload(project, None, "trial.pdf", pdf_fixture(
+        "The cobalt trial produced 70 tonnes.",
+    ))
+    for doc in (audit, log):
+        documents.index_document(project, doc["id"])
+
+    cases = [
+        ("How much cobalt did the trial produce according to the audit and trial log?",
+         [(audit["id"], 2, "90 tonnes"), (log["id"], 1, "70 tonnes")], [audit["id"], log["id"]]),
+        ("How many directors does the company have?",
+         [(identifiers[1], 1, "eight directors")], identifiers),
+        ("What volcanic eruption magnitude was recorded?", [], identifiers),
+    ]
+    samples = []
+    for question, expected, scope in cases:
+        state = {"query": question, "project": project, "angles": [], "config": {
+            "mode": "files", "cloud_documents": False, "folder_id": None,
+            "document_ids": scope, "include_subfolders": False,
+        }}
+        for stage in (workflow.classify, workflow.retrieve, workflow.analyze,
+                      workflow.validate, workflow.synthesize):
+            state.update(stage(state))
+        sections = {}
+        heading = ""
+        for line in state["markdown"].splitlines():
+            if line.startswith("## "):
+                heading = line[3:]
+            elif line.strip():
+                sections.setdefault(heading, []).append(line)
+
+        findings = sections.get("Document findings", [])
+        checks = [supports(state["sources"], findings, *answer) for answer in expected]
+        comparison = sections.get("Claims to reconcile", [])
+        samples.append({
+            "question": question,
+            "expected_facts": [answer[2] for answer in expected],
+            "correctly_cited": checks,
+            "conflict_preserved": all(supports(state["sources"], comparison, *answer) for answer in expected)
+                if len(expected) == 2 else None,
+            "missing_evidence_acknowledged": bool(sections.get("Evidence gaps")) and not findings
+                if not expected else None,
+            "markdown": state["markdown"],
+        })
+
+    citations = [check for sample in samples for check in sample["correctly_cited"]]
+    return {
+        "provider": workflow.local_provider(),
+        "correct_passage_rate": sum(citations) / len(citations),
+        "conflict_retention_rate": sum(s["conflict_preserved"] for s in samples
+                                       if s["conflict_preserved"] is not None)
+                                   / sum(s["conflict_preserved"] is not None for s in samples),
+        "gap_acknowledgement_rate": sum(s["missing_evidence_acknowledged"] for s in samples
+                                        if s["missing_evidence_acknowledged"] is not None)
+                                    / sum(s["missing_evidence_acknowledged"] is not None for s in samples),
+        "samples": samples,
+    }
+
+
+def evaluate(embedding="fixture", report_provider="extractive"):
     started = time.perf_counter()
     model = FixtureModel()
     search = FixtureSearch()
@@ -185,7 +257,10 @@ def evaluate(embedding="fixture"):
                     "hits": len(retrieved & truth),
                 }
             )
+        with patch.dict(os.environ, {"FIELDNOTE_LOCAL_PROVIDER": report_provider}):
+            report_quality = evaluate_reports(project, identifiers)
         return {
+            "report_quality": report_quality,
             "model": model_id,
             "search_provider": "fixture",
             "generation_provider": "fixture",
@@ -208,4 +283,6 @@ def evaluate(embedding="fixture"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--embedding", choices=("fixture", "local"), default="fixture")
-    print(json.dumps(evaluate(parser.parse_args().embedding), indent=2))
+    parser.add_argument("--report-provider", choices=("extractive", "ollama"), default="extractive")
+    args = parser.parse_args()
+    print(json.dumps(evaluate(args.embedding, args.report_provider), indent=2))

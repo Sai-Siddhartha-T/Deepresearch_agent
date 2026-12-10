@@ -111,9 +111,10 @@ def test_api_streams_sse_progress_and_report(monkeypatch: pytest.MonkeyPatch) ->
     assert events[1]["report"]["stats"]["sources"] == 0
 
 
-def test_api_rejects_empty_query() -> None:
+@pytest.mark.parametrize("query", ["", " \t\n "])
+def test_api_rejects_empty_query(query: str) -> None:
     client = TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 12345))
-    response = client.post("/api/research", json={"query": ""})
+    response = client.post("/api/research", json={"query": query})
     assert response.status_code == 422
 
 
@@ -122,6 +123,17 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_local_browser_can_preflight_workspace_edits(method: str) -> None:
+    client = TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 12345))
+    response = client.options("/api/workspace/projects/example", headers={
+        "Origin": "http://localhost:3000",
+        "Access-Control-Request-Method": method,
+    })
+    assert response.is_success
+    assert method in response.headers["access-control-allow-methods"]
 
 
 def test_privacy_before_stream_history_and_errors(monkeypatch):

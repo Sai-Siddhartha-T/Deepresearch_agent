@@ -42,6 +42,7 @@ export interface ResearchApiEvent {
   message?: string;
   markdown?: string;
   report?: {
+    analysis?: ReportAnalysis;
     query?: string;
     sources?: ResearchSource[];
     stats?: ResearchStats;
@@ -67,6 +68,7 @@ export interface ResearchStats {
 }
 
 export interface NotebookReport {
+  analysis?: ReportAnalysis;
   id: string;
   title: string;
   query: string;
@@ -76,4 +78,13 @@ export interface NotebookReport {
   stats?: ResearchStats;
   findings?: { claim: string; source_ids: string[]; verified: boolean; quote?: string | null }[];
   sample?: boolean;
+}
+
+export interface ClaimReview {
+  claimId: string; claim: string; line: number; sources: string[]; quote: string;
+  status: "weak" | "contested" | "verified"; opposingSources: string[]; criticNote: string;
+}
+export interface ReportAnalysis {
+  version: number; provider: string; reviews: ClaimReview[];
+  delta: {kind:"updates"|"confirms"|"contradicts";fileSource:string;webSource:string;fileClaim:string;webClaim:string}[] | null;
 }

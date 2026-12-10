@@ -98,6 +98,10 @@ def test_offline_benchmark(monkeypatch):
     assert result["usage"]["model_calls"] == result["usage"]["searches"] == 4
     assert result["usage"]["input_tokens"] > 0 and result["usage"]["output_tokens"] > 0
     assert result["counts"]["draft_findings"] == 5
+    quality = result["report_quality"]
+    assert quality["correct_passage_rate"] == 1
+    assert quality["conflict_retention_rate"] == 1
+    assert quality["gap_acknowledgement_rate"] == 1
     unsupported = result["samples"][-1]
     assert unsupported["web_candidates"] > 0 and unsupported["findings"] == 0
 
@@ -119,4 +123,4 @@ def test_retry_atomicity_and_nonoverlapping_budget(workspace, monkeypatch):
     hits = docs.retrieve("alpha", None, [doc["id"]], "cobalt", budget=2900)
     assert len(hits) >= 2 and sum(len(h["text"]) for h in hits) <= 2900
     by_offset = sorted(hits, key=lambda h: h["start"])
-    assert all(a["end"] <= b["start"] for a, b in zip(by_offset, by_offset[1:]))
+    assert all(a["end"] <= b["start"] for a, b in zip(by_offset, by_offset[1:], strict=False))

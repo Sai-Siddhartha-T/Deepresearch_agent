@@ -12,25 +12,25 @@ Run with:  uvicorn api:app --reload --host 127.0.0.1 --port 8000
 
 from __future__ import annotations
 
-import json
-import ipaddress
 import asyncio
+import ipaddress
+import json
 import time
 from contextlib import asynccontextmanager
-from fastapi.responses import JSONResponse
-from research.workspace_api import router, startup
-from research.documents import DocumentError
 from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 
+from research.critic import review_report
+from research.documents import DocumentError
 from research.privacy import PrivacyUnavailable, protect_service_logs, redact, sanitize
 from research.render import render_markdown
+from research.workspace_api import router, startup
 from research_agent import ResearchProgress, ResearchReport, deep_research
 
 load_dotenv()
@@ -42,6 +42,8 @@ ALLOWED_ORIGINS = [
 
 
 class ResearchRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     query: str = Field(min_length=1, max_length=4000)
     depth: Literal["quick", "deep"] = "deep"
     model_preference: Literal["primary", "fallback"] = "primary"
@@ -143,7 +145,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -196,11 +198,19 @@ async def create_research(request: ResearchRequest) -> StreamingResponse:
                         }
                     )
                 else:
+                    markdown = render_markdown(item)
+                    payload = _report_payload(item)
+                    payload["analysis"] = await review_report(
+                        markdown, [e.model_dump() for section in item.sections for e in section.evidence]
+                        + [{"claim": t.point, "source_ids": t.source_ids} for t in item.key_takeaways],
+                        [{**s.model_dump(), "content": s.content} for s in item.sources],
+                        "web", request.model_preference,
+                    )
                     yield _sse(
                         {
                             "type": "report",
-                            "markdown": render_markdown(item),
-                            "report": _report_payload(item),
+                            "markdown": markdown,
+                            "report": payload,
                         }
                     )
         except Exception as exc:  # noqa: BLE001 - stream the failure to the UI

@@ -342,7 +342,9 @@ def test_running_cancel_and_checkpoint_budget(tmp_path, monkeypatch):
 def test_hybrid_transfer_boundaries(tmp_path, monkeypatch, caplog):
     import logging
     from types import SimpleNamespace
+
     from langgraph.checkpoint.sqlite import SqliteSaver
+
     from research.llm import ResearchLLM
     from research.models import Evidence, SectionDraft, SynthesisDraft
     from research.search import DuckDuckGoSearch

@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .diagnostics import record
-from .privacy import redact, url_contains_private_data
 from .models import ResearchAngle, SourceTier
+from .privacy import redact, url_contains_private_data
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _TAG_RE = re.compile(r"<[^>]+>")

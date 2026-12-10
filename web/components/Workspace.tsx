@@ -439,7 +439,13 @@ function RunView({
   );
 }
 
-export default function Workspace({ history }: { history: NotebookReport[] }) {
+export default function Workspace({
+  history,
+  initialQuery = "",
+}: {
+  history: NotebookReport[];
+  initialQuery?: string;
+}) {
   const [projects, setProjects] = useState<Named[]>([]);
   const [pid, setPid] = useState("");
   const [project, setProject] = useState<Project | null>(null);
@@ -447,7 +453,7 @@ export default function Workspace({ history }: { history: NotebookReport[] }) {
   const [mode, setMode] = useState<Mode>("files");
   const [depth, setDepth] = useState<ResearchDepth>("deep");
   const [cloud, setCloud] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("");
   const [run, setRun] = useState("");
   const [report, setReport] = useState<NotebookReport | null>(null);

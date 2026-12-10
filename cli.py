@@ -18,8 +18,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from research import ResearchPipeline, Settings
-from research.render import render_markdown
 from research.privacy import protect_service_logs, redact, sanitize
+from research.render import render_markdown
 
 
 def _progress(message: str) -> None:
